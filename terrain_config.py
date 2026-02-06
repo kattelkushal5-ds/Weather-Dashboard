@@ -1,37 +1,35 @@
-"""
-Configuration file for Terrain Module
-Keeps sensitive credentials separate from main code
-"""
+
+#Configuration file for Terrain Module
 
 class TerrainConfig:
-    """Configuration storage for terrain data sources"""
+    #Configuration storage for terrain data sources
     
     # Hugging Face settings
-    USE_HUGGINGFACE = True  # ✓ ENABLED for cloud data
+    USE_HUGGINGFACE = True  # ENABLED for cloud data
     HF_REPO_ID = "Kushal-DS/FuldaTerrain"
     HF_TOKEN = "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"
     
     # Local settings
-    LOCAL_FOLDER = "TerrainData"
+    LOCAL_FOLDER = "terrain_data_compressed"
     
     @classmethod
     def set_hf_token(cls, token):
-        """Set custom Hugging Face token"""
+        #Set Hugging Face token
         cls.HF_TOKEN = token
     
     @classmethod
     def use_huggingface(cls, enabled=True):
-        """Enable or disable Hugging Face mode"""
+        #Enable or disable Hugging Face mode
         cls.USE_HUGGINGFACE = enabled
     
     @classmethod
     def set_local_folder(cls, folder_path):
-        """Set custom local data folder"""
+        #Set custom local data folder
         cls.LOCAL_FOLDER = folder_path
     
     @classmethod
     def get_config(cls):
-        """Get current configuration"""
+        #Get current configuration
         return {
             'use_hf': cls.USE_HUGGINGFACE,
             'hf_repo': cls.HF_REPO_ID,
