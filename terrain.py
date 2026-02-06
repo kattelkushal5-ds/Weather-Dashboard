@@ -1,5 +1,6 @@
 """
 Terrain Module - Provides terrain data and location info for the dashboard
+NOW WITH: Cloud storage support via Hugging Face + Local fallback
 """
 import plotly.graph_objects as go
 import rioxarray
@@ -9,16 +10,58 @@ import glob
 import os
 from rasterio.enums import Resampling
 from pyproj import Transformer
+from terrain_config import TerrainConfig  # ✓ NOW IMPORTED
+
+
+def download_terrain_from_huggingface():
+    """Download terrain data from Hugging Face if configured"""
+    if not TerrainConfig.USE_HUGGINGFACE:
+        return False
+    
+    try:
+        from huggingface_hub import snapshot_download
+        
+        print(f" Downloading terrain data from Hugging Face...")
+        print(f"   Repository: {TerrainConfig.HF_REPO_ID}")
+        
+        # Download to local folder
+        snapshot_download(
+            repo_id=TerrainConfig.HF_REPO_ID,
+            repo_type="dataset",
+            token=TerrainConfig.HF_TOKEN,
+            local_dir=TerrainConfig.LOCAL_FOLDER,
+            local_dir_use_symlinks=False
+        )
+        
+        print(f"✓ Terrain data downloaded to {TerrainConfig.LOCAL_FOLDER}")
+        return True
+        
+    except ImportError:
+        print(" huggingface_hub not installed. Install with: pip install huggingface_hub")
+        return False
+    except Exception as e:
+        print(f" Error downloading from Hugging Face: {e}")
+        return False
 
 
 class TerrainData:
-    def __init__(self, parent_folder):
+    def __init__(self, parent_folder=None):
+        # Use config if no folder provided
+        if parent_folder is None:
+            parent_folder = TerrainConfig.LOCAL_FOLDER
+            
+            # Try to download from HuggingFace if enabled
+            if TerrainConfig.USE_HUGGINGFACE:
+                if not os.path.exists(parent_folder) or not os.listdir(parent_folder):
+                    print("Cloud mode enabled - downloading terrain data...")
+                    download_terrain_from_huggingface()
+        
         self.parent_folder = parent_folder
         self.subfolders = [f.path for f in os.scandir(parent_folder) if f.is_dir()]
         self.tif_files = glob.glob(os.path.join(parent_folder, "**/*.tif"), recursive=True)
         
         if not self.tif_files:
-            raise ValueError("No .tif files found.")
+            raise ValueError(f"No .tif files found in {parent_folder}")
         
         print("Building unified meshgrid...")
         ds = xr.open_mfdataset(self.tif_files, chunks={'x': 1024, 'y': 1024}, engine="rasterio")
@@ -269,6 +312,16 @@ def create_terrain_figure(terrain_data, selected_grid):
 print("="*70)
 print("LOADING TERRAIN DATA...")
 print("="*70)
-terrain = TerrainData("TerrainData")
+
+# ✓ NOW USES CONFIG - supports both local and cloud storage
+config = TerrainConfig.get_config()
+print(f" Configuration:")
+print(f"   Use Hugging Face: {config['use_hf']}")
+print(f"   Local folder: {config['local_folder']}")
+if config['use_hf']:
+    print(f"   HF Repository: {config['hf_repo']}")
+
+terrain = TerrainData()  # Will use config automatically
+
 print(f"✓ Terrain module ready with {len(terrain.folder_bounds)} regions")
 print("="*70 + "\n")
