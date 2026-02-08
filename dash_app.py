@@ -35,10 +35,10 @@ def get_weather_data_for_period(period, content_type):
         if content_type == "daily":
             df_daily = data_merging.open_collected_data(1)
             if not df_daily.empty:
-                start_str, end_str = period.split("/")
-                start = pd.to_datetime(start_str)
-                end = pd.to_datetime(end_str)
-                mask = (df_daily["timeastimestamp"] >= start) & (df_daily["timeastimestamp"] <= end)
+                # period is now a single date like "2025-12-16"
+                selected_date = pd.to_datetime(period).date()
+                df_daily["date"] = pd.to_datetime(df_daily["timeastimestamp"]).dt.date
+                mask = df_daily["date"] == selected_date
                 df_filtered = df_daily[mask]
                 
                 if not df_filtered.empty:
@@ -70,7 +70,6 @@ app.layout = html.Div([
     html.Div([
         html.Div([
             html.H1("Weather Analytics Dashboard", className="text-4xl font-bold text-gray-900 tracking-tight"),
-            html.P("Real-time meteorological data with 3D terrain visualization", className="text-gray-600 mt-2 text-lg"),
         ]),
         html.Div(id="location-info-badge", className="bg-white px-6 py-3 rounded-xl shadow-sm border border-gray-200"),
     ], className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-8 py-8 rounded-2xl shadow-xl mb-8"),
@@ -155,11 +154,10 @@ app.layout = html.Div([
             html.Div([
                 html.Div([
                     html.H2("3D Terrain Visualization", className="text-xl font-bold text-gray-900 mb-2"),
-                    html.P("Interactive location selector with elevation mapping", className="text-sm text-gray-600 mb-4"),
                 ]),
                 dcc.Graph(
                     id='terrain-3d',
-                    style={'height': '520px'},
+                    style={'height': '650px'},
                     config={'displayModeBar': True, 'displaylogo': False}
                 ),
                 html.Div(id='location-info', className="mt-4 p-4 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-blue-200"),
@@ -261,7 +259,6 @@ def update_period_options(content_type):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
 )
 def build_plotly_figure_temp(period, content_type, location_key):
     if not period:
@@ -278,7 +275,7 @@ def build_plotly_figure_temp(period, content_type, location_key):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
+    
 )
 def build_plotly_figure_rain(period, content_type, location_key):
     if not period:
@@ -295,7 +292,7 @@ def build_plotly_figure_rain(period, content_type, location_key):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
+    
 )
 def build_plotly_figure_wind(period, content_type, location_key):
     if not period:
@@ -312,7 +309,7 @@ def build_plotly_figure_wind(period, content_type, location_key):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
+    
 )
 def build_plotly_figure_humidity(period, content_type, location_key):
     if not period:
@@ -329,7 +326,7 @@ def build_plotly_figure_humidity(period, content_type, location_key):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
+    
 )
 def build_plotly_figure_pressure(period, content_type, location_key):
     if not period:
@@ -346,7 +343,7 @@ def build_plotly_figure_pressure(period, content_type, location_key):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
+    
 )
 def build_plotly_figure_uv(period, content_type, location_key):
     if not period:
@@ -363,7 +360,7 @@ def build_plotly_figure_uv(period, content_type, location_key):
     Input("selected-period", "value"),
     Input("selected-content-type", "value"),
     Input("location-key-store", "data"),
-    prevent_initial_call=True
+    
 )
 def build_plotly_figure_temp_range(period, content_type, location_key):
     if not period or content_type != "daily":
@@ -460,7 +457,7 @@ def update_terrain(selected_grid):
     prevent_initial_call=False
 )
 def update_selection(dropdown_val, current_selection):
-    """Update grid selection from dropdown only"""
+    #Update grid selection from dropdown
     if dropdown_val:
         return dropdown_val, dropdown_val
     
@@ -468,14 +465,5 @@ def update_selection(dropdown_val, current_selection):
 
 
 if __name__ == "__main__":
-    print("WEATHER DASHBOARD WITH TERRAIN LOCATION SELECTOR")
-    print(f"Weather data loaded")
-    print(f"Terrain data loaded: {len(terrain_module.terrain.folder_bounds)} locations")
-    print("\nStarting server at http://127.0.0.1:8050")
-    print("\nHow it works:")
-    print("  1. Select a terrain location from dropdown or buttons")
-    print("  2. API coordinates update automatically")
-    print("  3. Weather data fetches for new location")
-    print("  4. Charts refresh with new location data")
-    print("="*70 + "\n")
-    app.run(debug=True)
+    # use_reloader=False to prevent double terrain loading
+    app.run(debug=True, use_reloader=False)

@@ -17,10 +17,8 @@ params = {
 }
 
 def fetch_data(force_refresh=False):
-    """
-    Fetch data for the current location in params
-    force_refresh: if True, fetch new data even if cached file exists
-    """
+    #Fetch data for the current location in params
+
     current_date = str(dt.date.today())
     
     # Create unique filename based on location
@@ -51,17 +49,7 @@ def fetch_data(force_refresh=False):
 
 
 def update_location_from_terrain(lat, lon, altitude=None):
-    """
-    Update the API location parameters based on terrain selection
-    
-    Args:
-        lat (float): Latitude from terrain data
-        lon (float): Longitude from terrain data
-        altitude (int, optional): Altitude in meters
-    
-    Returns:
-        str: Filename of the data file for this location
-    """
+    #Update the API location parameters based on terrain selection
     if lat is not None and lon is not None:
         params['lat'] = lat
         params['lon'] = lon
@@ -79,7 +67,7 @@ def update_location_from_terrain(lat, lon, altitude=None):
 
 
 def get_current_location():
-    """Returns current lat/lon being used by the API"""
+    #Returns current lat/lon being used by the API
     return {
         'lat': params['lat'],
         'lon': params['lon'],
@@ -88,5 +76,5 @@ def get_current_location():
 
 
 def get_location_key():
-    """Returns a unique key for the current location"""
+    #Returns a unique key for the current location
     return f"lat{params['lat']:.4f}_lon{params['lon']:.4f}"

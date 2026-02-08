@@ -1,8 +1,7 @@
-
 #Configuration file for Terrain Module
 
 class TerrainConfig:
-    #Configuration storage for terrain data sources
+    #Configuration for terrain data sources
     
     # Hugging Face settings
     USE_HUGGINGFACE = True  # ENABLED for cloud data

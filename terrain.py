@@ -16,7 +16,6 @@ def download_terrain_from_huggingface():
     
     try:
         from huggingface_hub import snapshot_download
-        
         print(f"Downloading terrain data from Hugging Face...")
         print(f"Repository: {TerrainConfig.HF_REPO_ID}")
         
@@ -80,10 +79,12 @@ class TerrainData:
         
         for folder in self.subfolders:
             folder_name = os.path.basename(folder)
+            # Remove " - DGM1" suffix from folder names
+            folder_name_clean = folder_name.replace(' - DGM1', '')
             f_tifs = glob.glob(os.path.join(folder, "*.tif"))
             f_tfws = glob.glob(os.path.join(folder, "*.tfw"))
             
-            print(f"Processing: {folder_name}")
+            print(f"Processing: {folder_name_clean}")
             
             if f_tifs:
                 f_ds = xr.open_dataset(f_tifs[0], engine="rasterio")
@@ -93,7 +94,7 @@ class TerrainData:
                 if f_tfws:
                     center_lat, center_lon = self.read_tfw_center(f_tfws[0])
                 
-                self.folder_bounds[folder_name] = {
+                self.folder_bounds[folder_name_clean] = {
                     'bounds': [b[0]-self.x_offset, b[2]-self.x_offset, 
                               b[1]-self.y_offset, b[3]-self.y_offset],
                     'tif_files': f_tifs,
@@ -171,7 +172,7 @@ def create_terrain_figure(terrain_data, selected_grid):
     print(f"\nCreating figure for: {selected_grid}")
     
     x, y, z = terrain_data.get_terrain_surface_data(downsample=1)
-    title = f"Terrain: {selected_grid}" if selected_grid != 'full_view' else "Full Terrain View"
+    title = f"{selected_grid}" if selected_grid != 'full_view' else "Full View"
     
     colorscale = [
         [0.0, '#1a5f3f'],   # Dark green (valleys)
@@ -265,24 +266,45 @@ def create_terrain_figure(terrain_data, selected_grid):
             camera=dict(eye=dict(x=1.8, y=1.8, z=1.3), center=dict(x=0, y=0, z=-0.1)),
             aspectmode='data', bgcolor='#e8f4f8'
         ),
-        height=700,
+        height=650,  # Match container height exactly
         margin=dict(l=0, r=0, t=40, b=0),
-        paper_bgcolor='white'
+        paper_bgcolor='white',
+        autosize=False  # Prevent auto-resizing
     )
     
     return fig
 
 
+# prevent double initialization
+_terrain_instance = None
+_terrain_loading = False
 
-print("LOADING TERRAIN DATA...")
+def get_terrain_instance():
+    #get the terrain singleton instance
+    global _terrain_instance, _terrain_loading
+    
+    if _terrain_instance is not None:
+        return _terrain_instance
+    
+    if _terrain_loading:
+        # Prevent recursive loading
+        raise RuntimeError("Terrain is already being loaded")
+    
+    _terrain_loading = True
+    
+    
+    config = TerrainConfig.get_config()
+    print(f"Configuration:")
+    print(f"Use Hugging Face: {config['use_hf']}")
+    print(f"Local folder: {config['local_folder']}")
+    if config['use_hf']:
+        print(f"HF Repository: {config['hf_repo']}")
+    
+    _terrain_instance = TerrainData(downsample_factor=30)
+    
+    _terrain_loading = False
+    return _terrain_instance
 
-config = TerrainConfig.get_config()
-print(f"Configuration:")
-print(f"Use Hugging Face: {config['use_hf']}")
-print(f"Local folder: {config['local_folder']}")
-if config['use_hf']:
-    print(f"HF Repository: {config['hf_repo']}")
 
-terrain = TerrainData(downsample_factor=30)
-
-print(f"Terrain module ready with {len(terrain.folder_bounds)} regions")
+# Initialize on first import
+terrain = get_terrain_instance()

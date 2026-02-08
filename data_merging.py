@@ -136,8 +136,8 @@ def get_dates_for_daily():
     
     df_daily["time"] = pd.to_datetime(df_daily["time"])
     
-    weeks = df_daily["time"].dt.to_period("W").unique()
+    dates = df_daily["time"].dt.date.unique()
     
-    weeks = sorted(weeks)
-    print(weeks)
-    return [str(w) for w in weeks]
+    dates = sorted(dates)
+    print(dates)
+    return [str(d) for d in dates]

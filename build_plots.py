@@ -10,17 +10,24 @@ def get_data(data_type):
 
     #Get fresh data each time
     #0 for hourly, 1 for daily
+    import data_fetching
+    current_location = data_fetching.get_location_key()
+    print(f"  → get_data() called for {'daily' if data_type == 1 else 'hourly'}, location: {current_location}")
     return data_merging.open_collected_data(data_type)
 
 
 def filter_data(df, period, content_type):
     #Helper function to filter data based on period and content type
     if content_type == "daily":
-        start_str, end_str = period.split("/")
-        start = pd.to_datetime(start_str)
-        end = pd.to_datetime(end_str)
-        mask = (df["timeastimestamp"] >= start) & (df["timeastimestamp"] <= end)
+        # For daily view: show 1 week of data (7 days centered on selected date)
+        selected_date = pd.to_datetime(period).date()
+        start_date = selected_date - pd.Timedelta(days=3)
+        end_date = selected_date + pd.Timedelta(days=3)
+        
+        df["date"] = pd.to_datetime(df["timeastimestamp"]).dt.date
+        mask = (df["date"] >= start_date) & (df["date"] <= end_date)
     else:  # hourly
+        # For hourly view: show 1 day of hourly data
         d = datetime.strptime(period, "%Y-%m-%d").date()
         start_dt = datetime.combine(d, time(0, 0))
         end_dt = datetime.combine(d, time(23, 0))
@@ -38,9 +45,10 @@ def plot_temp_graph(period: str, content_type: str):
             df_filtered,
             x="time",
             y=["temperature_mean", "felttemperature_mean"],
-            labels={"time": "Time", "value": "Temperature (°C)", "variable": "Type"},
+            labels={"time": "Date", "value": "Temperature (°C)", "variable": "Type"},
         )
         fig.update_traces(line=dict(width=3))
+        fig.update_xaxes(tickformat="%b %d")
     else:
         fig = px.line(
             df_filtered,
@@ -49,6 +57,7 @@ def plot_temp_graph(period: str, content_type: str):
             labels={"time": "Time", "value": "Temperature (°C)", "variable": "Type"},
         )
         fig.update_traces(line=dict(width=2))
+        fig.update_xaxes(tickformat="%H:%M")
     
     fig.update_layout(height=300, margin=dict(t=20, b=40, l=40, r=20), showlegend=True)
     return fig
@@ -56,7 +65,7 @@ def plot_temp_graph(period: str, content_type: str):
 
 def plot_rain_graph(period: str, content_type: str):
     df_data = get_data(1 if content_type == "daily" else 0)
-    df_filtered = filter_data(df_data, period, content_type)
+    df_filtered = filter_data(df_data, period, content_type).copy()
     
     df_filtered["snow"] = df_filtered["snowfraction"] * df_filtered["precipitation"] * 7
     df_filtered["rain"] = df_filtered["precipitation"] - df_filtered["snowfraction"] * df_filtered["precipitation"]
@@ -65,9 +74,14 @@ def plot_rain_graph(period: str, content_type: str):
         df_filtered,
         x="time",
         y=["rain", "snow"],
-        labels={"time": "Time", "value": "Amount (mm)", "variable": "Type"},
+        labels={"time": "Date" if content_type == "daily" else "Time", "value": "Amount (mm)", "variable": "Type"},
         color_discrete_map={"rain": "#3b82f6", "snow": "#e0f2fe"}
     )
+    
+    if content_type == "daily":
+        fig.update_xaxes(tickformat="%b %d")
+    else:
+        fig.update_xaxes(tickformat="%H:%M")
     
     fig.update_layout(height=300, margin=dict(t=20, b=40, l=40, r=20), showlegend=True)
     return fig
@@ -96,13 +110,14 @@ def plot_wind_graph(period: str, content_type: str):
             line=dict(color='#ef4444', width=2, dash='dot')
         ))
         fig.update_layout(
-            xaxis_title="Time",
+            xaxis_title="Date",
             yaxis_title="Wind Speed (km/h)",
             height=300,
             margin=dict(t=20, b=40, l=40, r=20),
             hovermode='x unified',
             showlegend=True
         )
+        fig.update_xaxes(tickformat="%b %d")
     else:
         fig = px.line(
             df_filtered,
@@ -112,6 +127,7 @@ def plot_wind_graph(period: str, content_type: str):
         )
         fig.update_traces(line=dict(color='#3b82f6', width=2), fill='tozeroy', fillcolor='rgba(59, 130, 246, 0.2)')
         fig.update_layout(height=300, margin=dict(t=20, b=40, l=40, r=20), showlegend=False)
+        fig.update_xaxes(tickformat="%H:%M")
     
     return fig
 
@@ -122,17 +138,25 @@ def plot_humidity_graph(period: str, content_type: str):
     
     if content_type == "daily":
         y_col = "relativehumidity_mean"
+        x_label = "Date"
     else:
         y_col = "relativehumidity"
+        x_label = "Time"
     
     fig = px.area(
         df_filtered,
         x="time",
         y=y_col,
-        labels={"time": "Time", y_col: "Humidity (%)"},
+        labels={"time": x_label, y_col: "Humidity (%)"},
     )
     fig.update_traces(line=dict(color='#10b981', width=2), fillcolor='rgba(16, 185, 129, 0.3)')
     fig.update_yaxes(range=[0, 100])
+    
+    if content_type == "daily":
+        fig.update_xaxes(tickformat="%b %d")
+    else:
+        fig.update_xaxes(tickformat="%H:%M")
+    
     fig.update_layout(height=300, margin=dict(t=20, b=40, l=40, r=20), showlegend=False)
     
     return fig
@@ -144,16 +168,24 @@ def plot_pressure_graph(period: str, content_type: str):
     
     if content_type == "daily":
         y_col = "sealevelpressure_mean"
+        x_label = "Date"
     else:
         y_col = "sealevelpressure"
+        x_label = "Time"
     
     fig = px.line(
         df_filtered,
         x="time",
         y=y_col,
-        labels={"time": "Time", y_col: "Pressure (hPa)"},
+        labels={"time": x_label, y_col: "Pressure (hPa)"},
     )
     fig.update_traces(line=dict(color='#8b5cf6', width=2.5))
+    
+    if content_type == "daily":
+        fig.update_xaxes(tickformat="%b %d")
+    else:
+        fig.update_xaxes(tickformat="%H:%M")
+    
     fig.update_layout(height=300, margin=dict(t=20, b=40, l=40, r=20), showlegend=False)
     
     return fig
@@ -188,18 +220,23 @@ def plot_uv_graph(period: str, content_type: str):
     ))
     
     fig.update_layout(
-        xaxis_title="Time",
+        xaxis_title="Date" if content_type == "daily" else "Time",
         yaxis_title="UV Index",
         height=300,
         margin=dict(t=20, b=40, l=40, r=20),
         showlegend=False
     )
     
+    if content_type == "daily":
+        fig.update_xaxes(tickformat="%b %d")
+    else:
+        fig.update_xaxes(tickformat="%H:%M")
+    
     return fig
 
 
 def plot_temp_range_graph(period: str, content_type: str):
-    """Temperature range visualization (daily only)"""
+    #Temperature range visualization (daily)
     if content_type != "daily":
         return go.Figure()
     
@@ -250,5 +287,7 @@ def plot_temp_range_graph(period: str, content_type: str):
         hovermode='x unified',
         showlegend=True
     )
+    
+    fig.update_xaxes(tickformat="%b %d")
     
     return fig
